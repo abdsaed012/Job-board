@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
-import { Users, Check, X, MessageSquare, Calendar, ArrowLeft } from 'lucide-react';
+import { Users, Check, X, MessageSquare, Calendar, ArrowLeft, FileText } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -286,6 +286,30 @@ function ApplicantsForJob() {
                       <p className="text-sm text-slate-600 whitespace-pre-wrap bg-slate-50 rounded-lg p-3">
                         {app.message?.trim() || 'No message provided'}
                       </p>
+                      <p className="mt-3 text-sm font-medium text-slate-700 flex items-center gap-1.5">
+                        <FileText className="size-4 text-slate-500" aria-hidden />
+                        CV:{' '}
+                        {app.cv_link ? (
+                          <a
+                            href={app.cv_link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-normal text-blue-600 hover:underline break-all"
+                          >
+                            Open CV
+                          </a>
+                        ) : (
+                          <span className="font-normal text-slate-500">No CV link</span>
+                        )}
+                      </p>
+                      {app.profiles?.email && (
+                        <p className="mt-1 text-sm text-slate-600">
+                          Email:{' '}
+                          <a href={`mailto:${app.profiles.email}`} className="text-blue-600 hover:underline">
+                            {app.profiles.email}
+                          </a>
+                        </p>
+                      )}
                     </div>
                   </Card.Content>
                 </Card>

@@ -1,7 +1,7 @@
 import { Navigate } from 'react-router-dom';
 import Spinner from '../components/ui/Spinner';
 import { useAuth } from '../context/auth/useAuth';
-import { EMPLOYER, JOB_SEEKER } from '../constants/roles';
+import { ADMIN, EMPLOYER, JOB_SEEKER } from '../constants/roles';
 
 function DashboardRedirect() {
   const { user, profile, authLoading } = useAuth();
@@ -16,6 +16,10 @@ function DashboardRedirect() {
 
   if (!user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (profile?.role === ADMIN) {
+    return <Navigate to="/dashboard/admin" replace />;
   }
 
   if (profile?.role === EMPLOYER) {

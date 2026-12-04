@@ -39,6 +39,22 @@ router.patch('/users/:id', async (req, res, next) => {
   }
 });
 
+// Every job (open and closed) with who posted it and how many applied.
+router.get('/jobs', async (_req, res, next) => {
+  try {
+    const jobs = await query(
+      `SELECT j.*, p.full_name AS employer_name,
+              (j.status = 'open' AND (j.closing_date IS NULL OR j.closing_date >= CURRENT_DATE)) AS is_open,
+              (SELECT COUNT(*)::int FROM applications a WHERE a.job_id = j.id) AS applications_count
+       FROM jobs j JOIN profiles p ON p.id = j.employer_id
+       ORDER BY j.created_at DESC`
+    );
+    res.json({ data: jobs });
+  } catch (err) {
+    next(err);
+  }
+});
+
 // Site totals for the admin dashboard.
 router.get('/stats', async (_req, res, next) => {
   try {

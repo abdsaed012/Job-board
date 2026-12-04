@@ -17,7 +17,8 @@ import ApplicantsForJob from '../pages/jobs/ApplicantsForJob';
 import MyApplications from '../pages/applications/MyApplications.jsx';
 import NotFound from '../pages/NotFound';
 import Settings from '../pages/settings/Settings.jsx';
-import { EMPLOYER, JOB_SEEKER } from '../constants/roles';
+import { ADMIN, EMPLOYER, JOB_SEEKER, JOB_POSTER_ROLES } from '../constants/roles';
+import AdminDashboard from '../pages/admin/AdminDashboard.jsx';
 
 function AppRoutes() {
   return (
@@ -45,6 +46,14 @@ function AppRoutes() {
           }
         />
         <Route
+          path="admin"
+          element={
+            <RoleRoute allowedRoles={[ADMIN]}>
+              <AdminDashboard />
+            </RoleRoute>
+          }
+        />
+        <Route
           path="seeker"
           element={
             <RoleRoute allowedRoles={[JOB_SEEKER]}>
@@ -66,7 +75,7 @@ function AppRoutes() {
         <Route
           path="create"
           element={
-            <RoleRoute allowedRoles={[EMPLOYER]}>
+            <RoleRoute allowedRoles={JOB_POSTER_ROLES}>
               <CreateJob />
             </RoleRoute>
           }
@@ -74,7 +83,7 @@ function AppRoutes() {
         <Route
           path="my-jobs"
           element={
-            <RoleRoute allowedRoles={[EMPLOYER]}>
+            <RoleRoute allowedRoles={JOB_POSTER_ROLES}>
               <MyJobs />
             </RoleRoute>
           }
@@ -82,7 +91,7 @@ function AppRoutes() {
         <Route
           path=":id/edit"
           element={
-            <RoleRoute allowedRoles={[EMPLOYER]}>
+            <RoleRoute allowedRoles={JOB_POSTER_ROLES}>
               <EditJob />
             </RoleRoute>
           }
@@ -90,7 +99,7 @@ function AppRoutes() {
         <Route
           path=":id/applicants"
           element={
-            <RoleRoute allowedRoles={[EMPLOYER]}>
+            <RoleRoute allowedRoles={JOB_POSTER_ROLES}>
               <ApplicantsForJob />
             </RoleRoute>
           }

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Building2, FileText, MapPin, Tag, DollarSign } from 'lucide-react';
+import { Building2, FileText, MapPin, Tag, DollarSign, CalendarClock } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { todayString } from '../../utils/jobs';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Input from '../../components/ui/Input';
@@ -47,6 +48,10 @@ function validateForm(values) {
     }
   }
 
+  if (values.closing_date && values.closing_date < todayString()) {
+    errors.closing_date = 'Closing date cannot be in the past';
+  }
+
   return errors;
 }
 
@@ -70,6 +75,7 @@ function CreateJob() {
     category: '',
     salary_min: '',
     salary_max: '',
+    closing_date: '',
   });
 
   const handleChange = (field) => (e) => {
@@ -100,6 +106,7 @@ function CreateJob() {
       category: values.category.trim(),
       salary_min: salary_min ?? null,
       salary_max: salary_max ?? null,
+      closing_date: values.closing_date || null,
     };
 
     const { data, error } = await createJob(payload);
@@ -247,6 +254,19 @@ function CreateJob() {
                 leftIcon={DollarSign}
               />
             </div>
+            <Input
+              label="Closing date"
+              name="closing_date"
+              type="date"
+              min={todayString()}
+              value={values.closing_date}
+              onChange={handleChange('closing_date')}
+              error={errors.closing_date}
+              leftIcon={CalendarClock}
+            />
+            <p className="-mt-3 text-xs text-slate-500">
+              After this date the job stops accepting applications. Leave empty to keep it open until you close it.
+            </p>
           </Card.Content>
           <Card.Footer className="flex flex-col sm:flex-row gap-3 sm:justify-end">
             <Button

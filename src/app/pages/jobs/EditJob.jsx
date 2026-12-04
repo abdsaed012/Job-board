@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Building2, FileText, MapPin, Tag, DollarSign } from 'lucide-react';
+import { ArrowLeft, Building2, FileText, MapPin, Tag, DollarSign, CalendarClock } from 'lucide-react';
 import toast from 'react-hot-toast';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -66,6 +66,7 @@ function toFormValues(job) {
     category: job?.category ?? '',
     salary_min: job?.salary_min ?? '',
     salary_max: job?.salary_max ?? '',
+    closing_date: job?.closing_date ? String(job.closing_date).slice(0, 10) : '',
   };
 }
 
@@ -139,6 +140,7 @@ function EditJob() {
       category: values.category.trim(),
       salary_min: salary_min ?? null,
       salary_max: salary_max ?? null,
+      closing_date: values.closing_date || null,
     };
 
     const { error } = await updateJob(id, payload);
@@ -286,6 +288,18 @@ function EditJob() {
                 leftIcon={DollarSign}
               />
             </div>
+            <Input
+              label="Closing date"
+              name="closing_date"
+              type="date"
+                            value={values.closing_date}
+              onChange={handleChange('closing_date')}
+              error={errors.closing_date}
+              leftIcon={CalendarClock}
+            />
+            <p className="-mt-3 text-xs text-slate-500">
+              After this date the job stops accepting applications. Leave empty to keep it open until you close it.
+            </p>
           </Card.Content>
           <Card.Footer className="flex flex-col sm:flex-row gap-3 sm:justify-end">
             <Button

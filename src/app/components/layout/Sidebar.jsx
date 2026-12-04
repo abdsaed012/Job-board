@@ -1,45 +1,15 @@
 import { createElement } from 'react';
 import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Briefcase, Settings, PlusCircle } from 'lucide-react';
+import { Briefcase } from 'lucide-react';
 import { cn } from '../../utils/cn';
 import { useAuth } from '../../context/auth/useAuth';
-import { EMPLOYER, JOB_SEEKER } from '../../constants/roles';
+import { getNavItems } from './navItems';
 
 function Sidebar({ onNavigate, className }) {
   const { profile } = useAuth();
   const role = profile?.role;
 
-  const isEmployer = role === EMPLOYER;
-  const isJobSeeker = role === JOB_SEEKER;
-
-  let navItems;
-
-  if (isEmployer) {
-    navItems = [
-      { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { to: '/jobs/create', icon: PlusCircle, label: 'Post a job' },
-      { to: '/jobs/my-jobs', icon: Briefcase, label: 'My jobs' },
-      { to: '/settings', icon: Settings, label: 'Settings' },
-    ];
-  } else if (isJobSeeker) {
-    navItems = [
-      { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { to: '/jobs', icon: Briefcase, label: 'Jobs' },
-      {
-        to: '/applications/my-applications',
-        icon: Briefcase,
-        label: 'My applications',
-      },
-      { to: '/settings', icon: Settings, label: 'Settings' },
-    ];
-  } else {
-    // Fallback: generic navigation while role is loading/unknown.
-    navItems = [
-      { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-      { to: '/jobs', icon: Briefcase, label: 'Jobs' },
-      { to: '/settings', icon: Settings, label: 'Settings' },
-    ];
-  }
+  const navItems = getNavItems(role);
   return (
     <aside
       className={cn(
@@ -67,7 +37,7 @@ function Sidebar({ onNavigate, className }) {
                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
               )
             }
-            end={to === '/dashboard'}
+            end={to === '/dashboard' || to === '/jobs'}
           >
             {createElement(icon, { className: 'size-4 shrink-0', 'aria-hidden': true })}
             {label}

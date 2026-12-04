@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Briefcase, MapPin, Tag } from 'lucide-react';
+import { Briefcase, MapPin, Tag, CalendarClock } from 'lucide-react';
+import { formatClosingDate } from '../../utils/jobs';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Spinner from '../../components/ui/Spinner';
@@ -132,6 +133,12 @@ function BrowseJobs() {
                         <span className="inline-flex items-center gap-1">
                           <MapPin className="size-3" />
                           {job.location}
+                        </span>
+                      )}
+                      {job.closing_date && (
+                        <span className="inline-flex items-center gap-1">
+                          <CalendarClock className="size-3" />
+                          Closes {formatClosingDate(job.closing_date)}
                         </span>
                       )}
                     </div>

@@ -11,13 +11,18 @@ import {
   Trash2,
   Pencil,
   Send,
+  CalendarClock,
+  Lock,
+  LockOpen,
+  Link2,
 } from 'lucide-react';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
 import Spinner from '../../components/ui/Spinner';
 import { useAuth } from '../../context/auth/useAuth';
 import { getErrorMessage } from '../../utils/errors';
-import { EMPLOYER, JOB_SEEKER } from '../../constants/roles';
+import { ADMIN, JOB_POSTER_ROLES, JOB_SEEKER } from '../../constants/roles';
+import { formatClosingDate, isJobOpen } from '../../utils/jobs';
 import { useJobs } from '../../context/jobs/useJobs';
 import toast from 'react-hot-toast';
 import { useApplications } from '../../context/applications/useApplications';
@@ -41,7 +46,7 @@ function JobDetails() {
   const { user, profile } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const { jobs, fetchJobById, deleteJob } = useJobs();
+  const { jobs, fetchJobById, deleteJob, updateJob } = useJobs();
   const { applications, applyToJob } = useApplications();
   const [state, setState] = useState({
     loading: true,
@@ -49,12 +54,13 @@ function JobDetails() {
   });
   const [applyState, setApplyState] = useState({
     message: '',
+    cvLink: '',
     submitting: false,
     hasApplied: false,
     checkingExisting: false,
   });
 
-  const isEmployer = profile?.role === EMPLOYER;
+  const isEmployer = JOB_POSTER_ROLES.includes(profile?.role);
   const isJobSeeker = profile?.role === JOB_SEEKER;
   const previousPath = location.state?.from;
   const backHref = previousPath || (isEmployer ? '/jobs/my-jobs' : '/jobs');
@@ -203,6 +209,18 @@ function JobDetails() {
     (job.salary_min != null && job.salary_min > 0) ||
     (job.salary_max != null && job.salary_max > 0);
 
+  const canManage =
+    Boolean(user?.id) && (job.employer_id === user.id || profile?.role === ADMIN);
+  const jobOpen = isJobOpen(job);
+  const closingDate = formatClosingDate(job.closing_date);
+
+  const handleToggleStatus = async () => {
+    const nextStatus = job.status === 'closed' ? 'open' : 'closed';
+    const { error } = await updateJob(job.id, { status: nextStatus });
+    if (error) return;
+    toast.success(nextStatus === 'closed' ? 'Job closed' : 'Job reopened');
+  };
+
   const handleDelete = async () => {
     const ok = window.confirm('Delete this job? This cannot be undone.');
     if (!ok) return;
@@ -216,8 +234,14 @@ function JobDetails() {
     e.preventDefault();
     if (!id || !user?.id || applyState.submitting || applyState.hasApplied) return;
 
+    const cvLink = applyState.cvLink.trim();
+    if (cvLink && !/^https?:\/\//i.test(cvLink)) {
+      toast.error('CV link must start with http:// or https://');
+      return;
+    }
+
     setApplyState((prev) => ({ ...prev, submitting: true }));
-    const { error } = await applyToJob(id, applyState.message);
+    const { error } = await applyToJob(id, applyState.message, undefined, cvLink);
     setApplyState((prev) => ({ ...prev, submitting: false }));
 
     if (error) {
@@ -262,10 +286,27 @@ function JobDetails() {
                   <Tag className="size-4 text-slate-400" />
                   {job.category}
                 </span>
+                <span
+                  className={
+                    jobOpen
+                      ? 'rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700'
+                      : 'rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600'
+                  }
+                >
+                  {jobOpen ? 'Open' : 'Closed'}
+                </span>
               </div>
             </div>
-            {isEmployer && user?.id && job.employer_id === user.id && (
-              <div className="flex items-center gap-2 shrink-0">
+            {canManage && (
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  leftIcon={job.status === 'closed' ? LockOpen : Lock}
+                  onClick={handleToggleStatus}
+                >
+                  {job.status === 'closed' ? 'Reopen' : 'Close job'}
+                </Button>
                 <Link to={`/jobs/${job.id}/edit`} className="shrink-0">
                   <Button variant="secondary" size="sm" leftIcon={Pencil}>
                     Edit
@@ -306,6 +347,15 @@ function JobDetails() {
             </div>
           )}
 
+          {closingDate && (
+            <div className="flex items-start gap-3">
+              <CalendarClock className="size-4 text-slate-400 mt-0.5 shrink-0" />
+              <span className="text-sm text-slate-700">
+                Applications close {closingDate}
+              </span>
+            </div>
+          )}
+
           {postedDate && (
             <div className="flex items-start gap-3">
               <Calendar className="size-4 text-slate-400 mt-0.5 shrink-0" />
@@ -326,14 +376,24 @@ function JobDetails() {
           )}
         </Card.Content>
       </Card>
-      {isJobSeeker && (
+      {isJobSeeker && !jobOpen && !applyState.hasApplied && (
+        <Card>
+          <Card.Content className="text-center py-6">
+            <p className="font-medium text-slate-900">This job is closed</p>
+            <p className="mt-1 text-sm text-slate-600">
+              It no longer accepts applications.
+            </p>
+          </Card.Content>
+        </Card>
+      )}
+      {isJobSeeker && (jobOpen || applyState.hasApplied) && (
         <Card>
           <Card.Header>
             <h2 className="text-sm font-semibold text-slate-900">
               Apply to this job
             </h2>
             <p className="mt-1 text-sm text-slate-600">
-              Optional: include a short note to the employer with your application.
+              Add a short note and a link to your CV (for example a Google Drive link).
             </p>
           </Card.Header>
           <Card.Content>
@@ -362,6 +422,31 @@ function JobDetails() {
                     border-slate-200 hover:border-slate-300
                   `}
                 />
+              </div>
+              <div className="w-full">
+                <label
+                  htmlFor="application-cv-link"
+                  className="block text-sm font-medium text-slate-700 mb-1.5"
+                >
+                  CV link (optional)
+                </label>
+                <div className="relative">
+                  <Link2 className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+                  <input
+                    id="application-cv-link"
+                    name="application-cv-link"
+                    type="url"
+                    placeholder="https://drive.google.com/…"
+                    value={applyState.cvLink}
+                    onChange={(e) =>
+                      setApplyState((prev) => ({ ...prev, cvLink: e.target.value }))
+                    }
+                    className="w-full h-11 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1 focus:border-transparent"
+                  />
+                </div>
+                <p className="mt-1 text-xs text-slate-500">
+                  Upload your CV to Google Drive or Dropbox, set it to &quot;Anyone with the link&quot;, and paste the link here.
+                </p>
               </div>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs text-slate-500">
