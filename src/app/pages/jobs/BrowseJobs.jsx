@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Briefcase, MapPin, Tag, CalendarClock } from 'lucide-react';
+import { Briefcase, MapPin, Tag, CalendarClock, Search } from 'lucide-react';
 import { formatClosingDate } from '../../utils/jobs';
 import Card from '../../components/ui/Card';
 import Button from '../../components/ui/Button';
@@ -17,6 +17,27 @@ function BrowseJobs() {
     error: null,
     jobs: [],
   });
+  const [search, setSearch] = useState('');
+  const [locationFilter, setLocationFilter] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+
+  const locations = useMemo(
+    () => [...new Set(state.jobs.map((j) => j.location).filter(Boolean))].sort(),
+    [state.jobs]
+  );
+  const categories = useMemo(
+    () => [...new Set(state.jobs.map((j) => j.category).filter(Boolean))].sort(),
+    [state.jobs]
+  );
+  const visibleJobs = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return state.jobs.filter((j) => {
+      if (locationFilter && j.location !== locationFilter) return false;
+      if (categoryFilter && j.category !== categoryFilter) return false;
+      if (!q) return true;
+      return [j.title, j.company, j.description].some((v) => v?.toLowerCase().includes(q));
+    });
+  }, [state.jobs, search, locationFilter, categoryFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -110,10 +131,57 @@ function BrowseJobs() {
         </div>
       </div>
 
+      <div className="flex flex-col gap-3 md:flex-row">
+        <div className="relative flex-1">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 size-4 text-slate-400" />
+          <input
+            type="search"
+            name="job-search"
+            placeholder="Search by job title, company or keyword"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full h-11 rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-400"
+          />
+        </div>
+        <select
+          name="location-filter"
+          aria-label="Filter by location"
+          value={locationFilter}
+          onChange={(e) => setLocationFilter(e.target.value)}
+          className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-400"
+        >
+          <option value="">All locations</option>
+          {locations.map((l) => (
+            <option key={l} value={l}>
+              {l}
+            </option>
+          ))}
+        </select>
+        <select
+          name="category-filter"
+          aria-label="Filter by category"
+          value={categoryFilter}
+          onChange={(e) => setCategoryFilter(e.target.value)}
+          className="h-11 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-900 hover:border-slate-300 focus:outline-none focus:ring-2 focus:ring-slate-400"
+        >
+          <option value="">All categories</option>
+          {categories.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
+      </div>
+
       <Card>
         <Card.Content>
           <ul className="divide-y divide-slate-200">
-            {state.jobs.map((job) => (
+            {visibleJobs.length === 0 && (
+              <li className="py-6 text-center text-sm text-slate-600">
+                No jobs match your search.
+              </li>
+            )}
+            {visibleJobs.map((job) => (
               <li key={job.id} className="py-4 first:pt-0 last:pb-0">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="min-w-0 space-y-1">

@@ -12,12 +12,16 @@ function Settings() {
   const { user, profile, authLoading, setProfile } = useAuth();
   const [fullName, setFullName] = useState(profile?.full_name ?? '');
   const [fullNameError, setFullNameError] = useState(null);
+  const [organization, setOrganization] = useState(profile?.organization_name ?? '');
   const [saving, setSaving] = useState(false);
   const fullNameRef = useRef(null);
 
   useEffect(() => {
-    queueMicrotask(() => setFullName(profile?.full_name ?? ''));
-  }, [profile?.full_name]);
+    queueMicrotask(() => {
+      setFullName(profile?.full_name ?? '');
+      setOrganization(profile?.organization_name ?? '');
+    });
+  }, [profile?.full_name, profile?.organization_name]);
 
   if (authLoading && !user) {
     return (
@@ -38,7 +42,14 @@ function Settings() {
   const email = user.email || '';
   const role = profile?.role || '';
   const roleLabel =
-    role === 'employer' ? 'Employer' : role === 'job_seeker' ? 'Job seeker' : '—';
+    role === 'admin'
+      ? 'Admin'
+      : role === 'employer'
+        ? 'Employer'
+        : role === 'job_seeker'
+          ? 'Job seeker'
+          : '—';
+  const canPostJobs = role === 'admin' || role === 'employer';
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -52,7 +63,10 @@ function Settings() {
     setFullNameError(null);
     setSaving(true);
 
-    const { data, error } = await updateProfile(user.id, { full_name: trimmed });
+    const { data, error } = await updateProfile(user.id, {
+      full_name: trimmed,
+      ...(canPostJobs ? { organization_name: organization.trim() } : {}),
+    });
 
     if (error || !data) {
       toast.error(getErrorMessage(error || 'Unable to update profile.'));
@@ -95,6 +109,16 @@ function Settings() {
               ref={fullNameRef}
               autoComplete="name"
             />
+            {canPostJobs && (
+              <Input
+                label="Organization name"
+                type="text"
+                placeholder="e.g. East Africa University"
+                value={organization}
+                onChange={(event) => setOrganization(event.target.value)}
+                autoComplete="organization"
+              />
+            )}
             <Input
               label="Email"
               type="email"
