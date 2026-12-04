@@ -1,86 +1,26 @@
-import { supabase, hasSupabaseEnv, getSupabaseEnvError } from '../supabase/supabaseClient';
-
-function buildEnvError() {
-  const message = getSupabaseEnvError?.() || 'Supabase is not configured.';
-  return new Error(message);
-}
+import { api } from '../api';
 
 export async function createJob(jobData) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  const { data, error } = await supabase
-    .from('jobs')
-    .insert([jobData])
-    .select()
-    .single();
-
-  return { data, error };
+  return api('/jobs', { method: 'POST', body: jobData });
 }
 
 export async function updateJob(id, patch) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  const { data, error } = await supabase
-    .from('jobs')
-    .update(patch)
-    .eq('id', id)
-    .select()
-    .single();
-
-  return { data, error };
+  return api(`/jobs/${id}`, { method: 'PATCH', body: patch });
 }
 
 export async function deleteJob(id) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  const { error } = await supabase.from('jobs').delete().eq('id', id);
-
-  return { data: null, error: error ?? null };
+  return api(`/jobs/${id}`, { method: 'DELETE' });
 }
 
 export async function getJobById(id) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  const { data, error } = await supabase
-    .from('jobs')
-    .select('*')
-    .eq('id', id)
-    .maybeSingle();
-
-  return { data, error };
+  return api(`/jobs/${id}`);
 }
 
+// Open jobs only (status open and closing date not passed), newest first.
 export async function getAllJobs() {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  const { data, error } = await supabase
-    .from('jobs')
-    .select('*')
-    .order('created_at', { ascending: false });
-
-  return { data: data ?? [], error };
+  return api('/jobs');
 }
 
-export async function getMyJobs(employerId) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  const { data, error } = await supabase
-    .from('jobs')
-    .select('*')
-    .eq('employer_id', employerId)
-    .order('created_at', { ascending: false });
-
-  return { data: data ?? [], error };
+export async function getMyJobs() {
+  return api('/jobs/mine');
 }

@@ -1,57 +1,43 @@
-import { supabase, hasSupabaseEnv, getSupabaseEnvError } from './supabase/supabaseClient';
+import { api, asErrorObject } from './api';
 
-function buildEnvError() {
-  const message = getSupabaseEnvError?.() || 'Supabase is not configured.';
-  return new Error(message);
-}
-
-export async function signUp(email, password) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  return supabase.auth.signUp({ email, password });
-}
-
-export async function signIn(email, password) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: null, error: buildEnvError() };
-  }
-
-  return supabase.auth.signInWithPassword({ email, password });
-}
-
-export async function signOut() {
-  if (!supabase || !hasSupabaseEnv) {
-    return { error: buildEnvError() };
-  }
-
-  return supabase.auth.signOut();
-}
-
-export async function getSession() {
-  if (!supabase || !hasSupabaseEnv) {
-    return { data: { session: null }, error: buildEnvError() };
-  }
-
-  return supabase.auth.getSession();
-}
-
-export function onAuthStateChange(handler) {
-  if (!supabase || !hasSupabaseEnv) {
-    return { unsubscribe: () => {} };
-  }
-
-  const {
-    data: { subscription },
-  } = supabase.auth.onAuthStateChange((event, session) => {
-    handler?.(event, session);
+export async function signUp({ email, password, full_name, role, organization_name }) {
+  const { data, error } = await api('/auth/register', {
+    method: 'POST',
+    body: { email, password, full_name, role, organization_name },
   });
-
+  if (error) return { data: null, error: asErrorObject(error) };
   return {
-    unsubscribe: () => {
-      subscription.unsubscribe();
-    },
+    data: { user: data.user, profile: data.profile, session: { user: data.user } },
+    error: null,
   };
 }
 
+export async function signIn(email, password) {
+  const { data, error } = await api('/auth/login', {
+    method: 'POST',
+    body: { email, password },
+  });
+  if (error) return { data: null, error: asErrorObject(error) };
+  return {
+    data: { user: data.user, profile: data.profile, session: { user: data.user } },
+    error: null,
+  };
+}
+
+export async function signOut() {
+  const { error } = await api('/auth/logout', { method: 'POST' });
+  return { error: asErrorObject(error) };
+}
+
+// Returns the logged-in user and profile from the login cookie (or nulls).
+export async function getSession() {
+  const { data, error } = await api('/auth/me');
+  if (error) return { data: { session: null, profile: null }, error: asErrorObject(error) };
+  return {
+    data: {
+      session: data?.user ? { user: data.user } : null,
+      profile: data?.profile ?? null,
+    },
+    error: null,
+  };
+}

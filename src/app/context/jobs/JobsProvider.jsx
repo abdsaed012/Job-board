@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
-import { supabase, hasSupabaseEnv } from '../../../services/supabase/supabaseClient';
 import {
   getJobById as getJobByIdService,
   getMyJobs as getMyJobsService,
@@ -43,8 +42,15 @@ export function JobsProvider({ children }) {
     jobsRef.current = jobs;
   }, [jobs]);
 
+  const employerIdRef = useRef(null);
+
   const fetchMyJobs = useCallback(async (employerId) => {
+    employerIdRef.current = employerId ?? employerIdRef.current;
     if (jobsRef.current.length > 0) {
+      // Show the cached list at once, and refresh it quietly in the background.
+      getMyJobsService(employerId).then(({ data }) => {
+        if (Array.isArray(data)) setJobs(data);
+      });
       return { data: jobsRef.current, error: null };
     }
 
@@ -105,44 +111,14 @@ export function JobsProvider({ children }) {
     return { error: null };
   }, []);
 
+  // Live updates: re-load my jobs every 30 seconds while the page is open.
   useEffect(() => {
-    if (!supabase || !hasSupabaseEnv) return;
-
-    const channel = supabase
-      .channel('jobs:realtime')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'jobs' },
-        (payload) => {
-          const row = payload?.new;
-          if (!row?.id) return;
-          setJobs((prev) => (prev.some((j) => j.id === row.id) ? prev : [row, ...prev]));
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'jobs' },
-        (payload) => {
-          const row = payload?.new;
-          if (!row?.id) return;
-          setJobs((prev) => upsertJob(prev, row, { prependIfNew: false }));
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'jobs' },
-        (payload) => {
-          const oldRow = payload?.old;
-          const id = oldRow?.id;
-          if (!id) return;
-          setJobs((prev) => removeJob(prev, id));
-        }
-      )
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    const timer = setInterval(async () => {
+      if (!employerIdRef.current || document.hidden) return;
+      const { data } = await getMyJobsService(employerIdRef.current);
+      if (Array.isArray(data)) setJobs(data);
+    }, 30000);
+    return () => clearInterval(timer);
   }, []);
 
   const value = useMemo(

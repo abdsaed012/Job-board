@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { supabase, hasSupabaseEnv } from '../../../services/supabase/supabaseClient';
 import {
   checkApplicationExists,
   createApplication,
@@ -30,6 +29,13 @@ export function ApplicationsProvider({ children }) {
   const userRole = profile?.role ?? null;
 
   const [applications, setApplications] = useState([]);
+
+  // Clear the list when a different user logs in or out.
+  const [listOwner, setListOwner] = useState(userId);
+  if (listOwner !== userId) {
+    setListOwner(userId);
+    setApplications([]);
+  }
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
@@ -62,7 +68,7 @@ export function ApplicationsProvider({ children }) {
   }, [userId, userRole]);
 
   const applyToJob = useCallback(
-    async (jobId, message = '', tempId) => {
+    async (jobId, message = '', tempId, cvLink = '') => {
       if (!userId || userRole !== JOB_SEEKER) {
         return { error: 'You must be signed in as a job seeker to apply.' };
       }
@@ -82,6 +88,7 @@ export function ApplicationsProvider({ children }) {
         job_id: jobId,
         seeker_id: userId,
         message,
+        cv_link: cvLink || null,
         status: 'pending',
         created_at: now,
         updated_at: now,
@@ -95,6 +102,7 @@ export function ApplicationsProvider({ children }) {
         job_id: jobId,
         seeker_id: userId,
         message,
+        cv_link: cvLink,
       });
 
       if (svcError || !data) {
@@ -134,55 +142,17 @@ export function ApplicationsProvider({ children }) {
     return { error: null, data };
   }, []);
 
+  // Live updates: re-load my applications every 30 seconds so status changes show up.
   useEffect(() => {
-    if (
-      authLoading ||
-      !supabase ||
-      !hasSupabaseEnv ||
-      !userId ||
-      userRole !== JOB_SEEKER
-    ) {
-      return;
-    }
+    if (authLoading || !userId || userRole !== JOB_SEEKER) return;
 
-    const channel = supabase
-      .channel('applications:realtime')
-      .on(
-        'postgres_changes',
-        { event: 'INSERT', schema: 'public', table: 'applications' },
-        (payload) => {
-          const row = payload?.new;
-          if (!row?.id || row.seeker_id !== userId) return;
-          setApplications((prev) => {
-            if (prev.some((a) => a.id === row.id)) return prev;
-            return upsertApplication(prev, { ...row, jobs: null });
-          });
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'UPDATE', schema: 'public', table: 'applications' },
-        (payload) => {
-          const row = payload?.new;
-          if (!row?.id || row.seeker_id !== userId) return;
-          setApplications((prev) => upsertApplication(prev, { ...row, jobs: null }));
-        }
-      )
-      .on(
-        'postgres_changes',
-        { event: 'DELETE', schema: 'public', table: 'applications' },
-        (payload) => {
-          const oldRow = payload?.old;
-          const id = oldRow?.id;
-          if (!id || oldRow.seeker_id !== userId) return;
-          setApplications((prev) => removeApplication(prev, id));
-        }
-      )
-      .subscribe();
+    const timer = setInterval(async () => {
+      if (document.hidden) return;
+      const { data } = await getApplicationsBySeeker(userId);
+      if (Array.isArray(data)) setApplications(data);
+    }, 30000);
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => clearInterval(timer);
   }, [userId, userRole, authLoading]);
 
   const value = useMemo(
