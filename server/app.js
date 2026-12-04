@@ -32,6 +32,8 @@ const SETUP_HINTS = {
   '3D000': 'Database name not found. Check DATABASE_URL in Vercel.',
   '42P01': 'Tables are missing. Run db/schema.sql in the Neon SQL Editor.',
   ERR_INVALID_URL: 'DATABASE_URL is not a valid connection string.',
+  BAD_DATABASE_URL:
+    'DATABASE_URL must start with postgresql:// (remove any name, quotes or "psql" before it).',
 };
 
 app.use((err, _req, res, _next) => {

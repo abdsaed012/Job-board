@@ -13,9 +13,14 @@ function getPool() {
   if (!process.env.DATABASE_URL) {
     throw new Error('DATABASE_URL is not set.');
   }
+  if (!/^postgres(ql)?:\/\//.test(process.env.DATABASE_URL.trim())) {
+    throw Object.assign(new Error('DATABASE_URL must start with postgresql://'), {
+      code: 'BAD_DATABASE_URL',
+    });
+  }
   if (!pool) {
     pool = new Pool({
-      connectionString: process.env.DATABASE_URL,
+      connectionString: process.env.DATABASE_URL.trim(),
       max: 3,
     });
   }
